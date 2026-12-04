@@ -18,6 +18,9 @@ type Config struct {
 	Debug      bool   `yaml:"debug"`
 	FDOVersion int    `yaml:"fdo_version"`
 
+	// MTLSEnroll requests a CA-signed client certificate via fdo.credentials (Enrolled Credentials).
+	MTLSEnroll MTLSEnrollConfig `yaml:"mtls_enroll"`
+
 	// Device Initialization (DI) configuration
 	DI struct {
 		URL    string `yaml:"url"`

@@ -140,6 +140,11 @@ func CreateGenericFSIMModules(handlerManager *GenericHandlerManager) map[string]
 	// and device IP address back to the owner during TO2, in response to the
 	// owner's -request-pubkey requests.
 	credentialsDevice := RegisterCredentialsDevice("")
+	if config != nil {
+		if err := setupMTLSEnroll(credentialsDevice, config.MTLSEnroll); err != nil {
+			fmt.Printf("[MTLS ENROLL] %v\n", err)
+		}
+	}
 	modules["fdo.credentials"] = credentialsDevice
 
 	// SysConfig module with generic handlers

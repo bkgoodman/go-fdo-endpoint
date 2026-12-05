@@ -6,6 +6,9 @@ package main
 
 import (
 	"context"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
@@ -188,7 +191,7 @@ func runClient(ctx context.Context, directTO2Addr string, diOnly bool) error {
 			FileSep: ";",
 			Bin:     "/bin",
 		},
-		KeyExchange:                 kex.Suite(config.Crypto.KexSuite),
+		KeyExchange:                 kexSuiteFor(config.Crypto.KexSuite, privateKey),
 		CipherSuite:                 kexCipherSuiteID,
 		MaxServiceInfoSizeReceive:   65535,
 		AllowCredentialReuse:        true,
@@ -336,7 +339,7 @@ func performDirectTO2(ctx context.Context, to2Addr string) error {
 			FileSep: ";",
 			Bin:     "/bin",
 		},
-		KeyExchange:                 kex.Suite(config.Crypto.KexSuite),
+		KeyExchange:                 kexSuiteFor(config.Crypto.KexSuite, privateKey),
 		CipherSuite:                 kexCipherSuiteID,
 		MaxServiceInfoSizeReceive:   65535,
 		AllowCredentialReuse:        true,
@@ -382,7 +385,9 @@ func transferOwnership(ctx context.Context, rvInfo [][]protocol.RvInstruction, c
 
 		for _, url := range directive.URLs {
 			var err error
-			to1d, err = fdo.TO1(ctx, tlsTransport(url.String(), nil), conf.Cred, conf.Key, nil)
+			// TO1 uses the configured protocol version too (was always 1.01).
+			version := protocol.Version(config.FDOVersion)
+			to1d, err = fdo.TO1(protocol.ContextWithVersion(ctx, version), tlsTransportWithVersion(url.String(), nil, version), conf.Cred, conf.Key, nil)
 			if err != nil {
 				slog.Error("TO1 failed", "base URL", url.String(), "error", err)
 				continue
@@ -583,4 +588,16 @@ func tlsTransportWithVersion(url string, tlsConfig interface{}, version protocol
 			TLSClientConfig:       tlsConf,
 		}},
 	}
+}
+
+// kexSuiteFor returns the configured key exchange suite, or with "auto" (or empty) the
+// ECDH suite matching the Device key: ECDH384 for a P-384 key, else ECDH256.
+func kexSuiteFor(configured string, key crypto.Signer) kex.Suite {
+	if configured != "" && configured != "auto" {
+		return kex.Suite(configured)
+	}
+	if ec, ok := key.Public().(*ecdsa.PublicKey); ok && ec.Curve == elliptic.P384() {
+		return kex.ECDH384Suite
+	}
+	return kex.ECDH256Suite
 }

@@ -4,7 +4,6 @@
 package main
 
 import (
-	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -93,10 +92,7 @@ func setupMTLSEnroll(dev *fsim.CredentialsDevice, cfg MTLSEnrollConfig) error {
 	})
 	prev := dev.OnEnrolledCredentialReceived
 	dev.OnEnrolledCredentialReceived = func(id string, credType int, data []byte, md map[string]any) error {
-		// Workaround: go-fdo's owner side currently sends the credential type in place of the
-		// credential id, so also accept a response that carries a certificate when ours is the
-		// only enrollment request.
-		if id != cfg.CredentialID && !(len(dev.EnrollmentRequests) == 1 && bytes.Contains(data, []byte("BEGIN CERTIFICATE"))) {
+		if id != cfg.CredentialID {
 			if prev != nil {
 				return prev(id, credType, data, md)
 			}

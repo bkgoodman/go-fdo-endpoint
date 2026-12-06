@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/fido-device-onboard/go-fdo/fsim"
 )
@@ -57,6 +58,11 @@ func (h *GenericChunkedPayloadHandler) BeginPayload(mimeType, name string, size 
 
 	if handler.Destination == "" {
 		return nil
+	}
+	// A destination naming each payload (e.g. /run/fdo/packages/{name}) lets several payloads
+	// of one MIME type arrive in one TO2; the name must then be a plain file name.
+	if strings.Contains(handler.Destination, "{name}") && (h.name == "." || h.name == ".." || h.name == string(filepath.Separator)) {
+		return fmt.Errorf("payload name %q cannot be used in destination %s", name, handler.Destination)
 	}
 
 	destination, err := h.manager.ProcessVariableWithModifiers(handler.Destination, map[string]interface{}{

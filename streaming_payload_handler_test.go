@@ -94,3 +94,45 @@ func TestGenericChunkedPayloadHandlerBuffersWithoutDestination(t *testing.T) {
 		t.Fatalf("EndPayload failed: status=%d err=%v", status, err)
 	}
 }
+
+// Several payloads of one MIME type (e.g. packages) each land in their own file when the
+// destination names the payload; names that would leave the directory are refused.
+func TestGenericChunkedPayloadHandlerPerNameDestination(t *testing.T) {
+	dir := t.TempDir()
+	pkgDir := filepath.Join(dir, "packages")
+	manager := newStreamingTestManager(filepath.Join(pkgDir, "{name}"), "")
+	for _, p := range []struct{ name, body string }{{"agent_1.0_amd64.deb", "agent"}, {"tools_2.1_amd64.deb", "tools"}} {
+		handler := NewGenericChunkedPayloadHandler(manager)
+		if err := handler.BeginPayload("application/octet-stream", p.name, uint64(len(p.body)), nil); err != nil {
+			t.Fatalf("BeginPayload(%s): %v", p.name, err)
+		}
+		if err := handler.ReceiveChunk([]byte(p.body)); err != nil {
+			t.Fatalf("ReceiveChunk(%s): %v", p.name, err)
+		}
+		if status, _, err := handler.EndPayload(); err != nil || status != 0 {
+			t.Fatalf("EndPayload(%s): status=%d err=%v", p.name, status, err)
+		}
+	}
+	for name, want := range map[string]string{"agent_1.0_amd64.deb": "agent", "tools_2.1_amd64.deb": "tools"} {
+		if got, err := os.ReadFile(filepath.Join(pkgDir, name)); err != nil || string(got) != want {
+			t.Fatalf("%s: got %q err=%v, want %q", name, got, err, want)
+		}
+	}
+	// A path in the name is reduced to its last element, so it stays inside the directory.
+	handler := NewGenericChunkedPayloadHandler(manager)
+	if err := handler.BeginPayload("application/octet-stream", "../../etc/evil.deb", 1, nil); err != nil {
+		t.Fatalf("BeginPayload(path name): %v", err)
+	}
+	_ = handler.ReceiveChunk([]byte("x"))
+	if status, _, err := handler.EndPayload(); err != nil || status != 0 {
+		t.Fatalf("EndPayload(path name): status=%d err=%v", status, err)
+	}
+	if _, err := os.Stat(filepath.Join(pkgDir, "evil.deb")); err != nil {
+		t.Fatalf("path name not confined to the destination directory: %v", err)
+	}
+	for _, bad := range []string{"", ".", "..", "a/..", "/"} {
+		if err := NewGenericChunkedPayloadHandler(manager).BeginPayload("application/octet-stream", bad, 1, nil); err == nil {
+			t.Fatalf("payload name %q must be refused for a {name} destination", bad)
+		}
+	}
+}

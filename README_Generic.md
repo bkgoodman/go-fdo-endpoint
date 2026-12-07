@@ -150,6 +150,35 @@ payload:
       command: "jq . {filename} > /etc/config.json"
 ```
 
+### Several payloads of one MIME type (packages)
+
+A destination may contain `{name}`, the payload's name from the owner reduced to its last path
+element, so several payloads of one type each get their own file, e.g. packages:
+
+```yaml
+      application/vnd.debian.binary-package:
+        enabled: true
+        destination: "/run/fdo/packages/{name}"
+```
+
+Names that are empty, `.`, `..` or `/` are refused. When a config accepts no payload type at all
+(no enabled MIME type and `default_action` is not `accept`), the endpoint does not advertise
+`fdo.payload`, so the owner sends it no payloads (e.g. an in-OS agent that only fetches credentials).
+
+### Provisioned Credentials (fdo.credentials, owner → device)
+
+Passwords and secrets the owner provisions are stored by credential id; ids without an entry are
+ignored. The id is the contract between owner and device.
+
+```yaml
+credentials:
+  provisioned:
+    dap-agent-config:                    # credential id
+      path: /etc/dap-agent/agent.env     # absolute; written atomically
+      mode: "0600"                       # default 0600
+      encoding: base64                   # "" = raw bytes, base64 = decode first
+```
+
 ### Default Actions
 
 - **`reject`**: Reject unknown payload types (returns error to server)

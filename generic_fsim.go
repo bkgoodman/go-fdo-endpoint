@@ -155,8 +155,10 @@ func CreateGenericFSIMModules(handlerManager *GenericHandlerManager) map[string]
 		}
 	}
 
-	// Payload module with generic handlers and ack handler
-	if callbacks.PayloadHandle != nil {
+	// Payload module with generic handlers and ack handler. Not advertised when the config
+	// accepts no payload at all (e.g. an in-OS agent that only fetches credentials), so the
+	// owner sends no install media to it.
+	if callbacks.PayloadHandle != nil && acceptsPayloads(handlerManager.config.Handlers.Payload) {
 		// Capture handler output so it can be returned to the onboarding
 		// service after each payload is applied.
 		if handlerManager.Diagnostics == nil {
@@ -218,4 +220,17 @@ func ValidateAndPrintHandlers(configPath string) (*GenericHandlerManager, error)
 
 	PrintHandlerConfiguration(handlerManager)
 	return handlerManager, nil
+}
+
+// acceptsPayloads reports whether a payload config accepts any MIME type.
+func acceptsPayloads(p PayloadHandlerConfig) bool {
+	if p.DefaultAction == "accept" {
+		return true
+	}
+	for _, h := range p.MimeTypes {
+		if h.Enabled {
+			return true
+		}
+	}
+	return false
 }

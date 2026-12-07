@@ -48,8 +48,16 @@ func RegisterCredentialsDevice(sshKeyDir string) *fsim.CredentialsDevice {
 		// OnCredentialReceived - handle credentials from owner (server→device)
 		func(credentialID string, credentialType int, data []byte, metadata map[string]any) error {
 			fmt.Printf("[CREDENTIALS] Received credential: ID=%s, Type=%d, Size=%d\n", credentialID, credentialType, len(data))
-			// We don't currently expect the owner to provision any credentials to
-			// the device; this exists to satisfy the interface / for future use.
+			if config == nil {
+				return nil
+			}
+			stored, err := storeProvisionedCredential(config.Credentials.Provisioned, credentialID, data)
+			if err != nil {
+				return fmt.Errorf("storing credential %s: %w", credentialID, err)
+			}
+			if stored {
+				fmt.Printf("[CREDENTIALS] Stored credential %s at %s\n", credentialID, config.Credentials.Provisioned[credentialID].Path)
+			}
 			return nil
 		},
 	)

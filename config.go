@@ -21,6 +21,9 @@ type Config struct {
 	// MTLSEnroll requests a CA-signed client certificate via fdo.credentials (Enrolled Credentials).
 	MTLSEnroll MTLSEnrollConfig `yaml:"mtls_enroll"`
 
+	// Credentials: where Provisioned Credentials from the owner are stored, by credential id.
+	Credentials CredentialsConfig `yaml:"credentials"`
+
 	// Device Initialization (DI) configuration
 	DI struct {
 		URL    string `yaml:"url"`

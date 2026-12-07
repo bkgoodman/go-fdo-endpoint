@@ -51,6 +51,14 @@ func RegisterCredentialsDevice(sshKeyDir string) *fsim.CredentialsDevice {
 			if config == nil {
 				return nil
 			}
+			if credentialType == fsim.CredentialTypeAuthorizedKey {
+				k, err := storeAuthorizedKey(config.Credentials.AuthorizedKeys, credentialID, data)
+				if err != nil {
+					return fmt.Errorf("authorized_key %s: %w", credentialID, err)
+				}
+				fmt.Printf("[CREDENTIALS] Recorded authorized key %s for %s (role %s, create %v) in %s\n", credentialID, k.Username, k.Role, k.CreateAccount, config.Credentials.AuthorizedKeys.Dir)
+				return nil
+			}
 			stored, err := storeProvisionedCredential(config.Credentials.Provisioned, credentialID, data)
 			if err != nil {
 				return fmt.Errorf("storing credential %s: %w", credentialID, err)

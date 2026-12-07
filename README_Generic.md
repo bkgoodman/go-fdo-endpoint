@@ -179,6 +179,19 @@ credentials:
       encoding: base64                   # "" = raw bytes, base64 = decode first
 ```
 
+### Authorized keys (fdo.credentials authorized_key, owner → device)
+
+`authorized_key` credentials (type 6: public key, username, role admin|user|guest,
+create_account) are recorded for the OS to apply; without a `dir` they are refused (error result).
+
+```yaml
+credentials:
+  authorized_keys:
+    dir: /run/fdo/authorized-keys   # <id>.pub (key line) + <id>.env (USERNAME, ROLE, CREATE_ACCOUNT, CREDENTIAL_ID)
+```
+
+The installer UKIs apply them with `fdo-add-authorized-key` (fdo-uki-build).
+
 ### Default Actions
 
 - **`reject`**: Reject unknown payload types (returns error to server)

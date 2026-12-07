@@ -5,6 +5,9 @@ package main
 
 import (
 	"os"
+
+	"github.com/fido-device-onboard/go-fdo/cbor"
+	"github.com/fido-device-onboard/go-fdo/fsim"
 	"path/filepath"
 	"testing"
 )
@@ -60,5 +63,36 @@ func TestAcceptsPayloads(t *testing.T) {
 	if !acceptsPayloads(PayloadHandlerConfig{MimeTypes: map[string]PayloadMimeTypeHandler{"a/b": {Enabled: true}}}) ||
 		!acceptsPayloads(PayloadHandlerConfig{DefaultAction: "accept"}) {
 		t.Error("enabled handler or default accept must advertise fdo.payload")
+	}
+}
+
+func TestStoreAuthorizedKey(t *testing.T) {
+	dir := t.TempDir()
+	key := "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIECb1b7JjbIThvin1gum8LH5ctWoCCKGuUsyAQoa3ko3 op@laptop"
+	data, err := fsim.AuthorizedKeyCredential{PublicKey: key, Username: "o'p", Role: fsim.AccountRoleAdmin, CreateAccount: true}.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := storeAuthorizedKey(AuthorizedKeysSink{Dir: dir}, "ssh-key/../1", data)
+	if err != nil || k.Username != "o'p" {
+		t.Fatalf("store: %+v %v", k, err)
+	}
+	pub, _ := os.ReadFile(filepath.Join(dir, "ssh-key_.._1.pub"))
+	env, _ := os.ReadFile(filepath.Join(dir, "ssh-key_.._1.env"))
+	if string(pub) != key+"\n" {
+		t.Fatalf("pub: %q", pub)
+	}
+	if string(env) != "USERNAME='o'\\''p'\nROLE='admin'\nCREATE_ACCOUNT=1\nCREDENTIAL_ID='ssh-key/../1'\n" {
+		t.Fatalf("env: %q", env)
+	}
+	if _, err := storeAuthorizedKey(AuthorizedKeysSink{}, "x", data); err == nil {
+		t.Error("no dir configured: must refuse")
+	}
+	bad, _ := cbor.Marshal(map[string]any{"public_key": key, "username": "op", "role": "root"})
+	if _, err := storeAuthorizedKey(AuthorizedKeysSink{Dir: dir}, "x", bad); err == nil {
+		t.Error("unknown role must be refused")
+	}
+	if got := safeCredentialFileName("..."); got != "credential" {
+		t.Errorf("safe name: %q", got)
 	}
 }

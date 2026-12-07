@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/fido-device-onboard/go-fdo/fsim"
 )
 
 // ProvisionedCredentialSink says where a Provisioned Credential (fdo.credentials, owner → device:
@@ -25,6 +27,64 @@ type ProvisionedCredentialSink struct {
 // CredentialsConfig configures how fdo.credentials data from the owner is applied.
 type CredentialsConfig struct {
 	Provisioned map[string]ProvisionedCredentialSink `yaml:"provisioned"`
+	// AuthorizedKeys stores authorized_key credentials (type 6) for the OS to apply.
+	AuthorizedKeys AuthorizedKeysSink `yaml:"authorized_keys"`
+}
+
+// AuthorizedKeysSink is where authorized_key credentials are recorded: for each credential,
+// <dir>/<id>.pub (the public key line) and <dir>/<id>.env (USERNAME, ROLE, CREATE_ACCOUNT,
+// shell-quoted). Installing the key for the account (and mapping ROLE to sudo / groups) is
+// OS-specific and done by the OS's own script (e.g. an installer's late command). Without a
+// dir the device refuses authorized_key credentials (error result to the owner).
+type AuthorizedKeysSink struct {
+	Dir string `yaml:"dir"`
+}
+
+// storeAuthorizedKey validates an authorized_key credential and records it in sink.Dir.
+func storeAuthorizedKey(sink AuthorizedKeysSink, id string, data []byte) (fsim.AuthorizedKeyCredential, error) {
+	if sink.Dir == "" {
+		return fsim.AuthorizedKeyCredential{}, fmt.Errorf("authorized_key credentials are not supported by this device configuration")
+	}
+	if !filepath.IsAbs(sink.Dir) {
+		return fsim.AuthorizedKeyCredential{}, fmt.Errorf("authorized_keys dir %q must be absolute", sink.Dir)
+	}
+	k, err := fsim.ParseAuthorizedKeyCredential(data)
+	if err != nil {
+		return k, err
+	}
+	name := safeCredentialFileName(id)
+	create := "0"
+	if k.CreateAccount {
+		create = "1"
+	}
+	env := "USERNAME=" + shellQuote(k.Username) + "\nROLE=" + shellQuote(k.Role) + "\nCREATE_ACCOUNT=" + create + "\nCREDENTIAL_ID=" + shellQuote(id) + "\n"
+	pub := filepath.Join(sink.Dir, name+".pub")
+	envPath := filepath.Join(sink.Dir, name+".env")
+	if _, err := storeProvisionedCredential(map[string]ProvisionedCredentialSink{"k": {Path: pub, Mode: "0644"}}, "k", []byte(strings.TrimSpace(k.PublicKey)+"\n")); err != nil {
+		return k, err
+	}
+	_, err = storeProvisionedCredential(map[string]ProvisionedCredentialSink{"e": {Path: envPath, Mode: "0600"}}, "e", []byte(env))
+	return k, err
+}
+
+// safeCredentialFileName maps a credential id to a file name (letters, digits, . _ -).
+func safeCredentialFileName(id string) string {
+	out := strings.Map(func(r rune) rune {
+		if r == '.' || r == '_' || r == '-' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return r
+		}
+		return '_'
+	}, id)
+	out = strings.TrimLeft(out, ".")
+	if out == "" {
+		out = "credential"
+	}
+	return out
+}
+
+// shellQuote single-quotes s for a POSIX shell.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // storeProvisionedCredential writes credential id to its configured sink. It reports whether a

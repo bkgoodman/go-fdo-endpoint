@@ -32,7 +32,7 @@ type CredentialsConfig struct {
 }
 
 // AuthorizedKeysSink is where authorized_key credentials are recorded: for each credential,
-// <dir>/<id>.pub (the public key line) and <dir>/<id>.env (USERNAME, ROLE, CREATE_ACCOUNT,
+// <dir>/<id>.pub (the public key line) and <dir>/<id>.env (USERNAME, ROLE, CREATE_ACCOUNT, ADMIN_REAUTH,
 // shell-quoted). Installing the key for the account (and mapping ROLE to sudo / groups) is
 // OS-specific and done by the OS's own script (e.g. an installer's late command). Without a
 // dir the device refuses authorized_key credentials (error result to the owner).
@@ -53,11 +53,14 @@ func storeAuthorizedKey(sink AuthorizedKeysSink, id string, data []byte) (fsim.A
 		return k, err
 	}
 	name := safeCredentialFileName(id)
-	create := "0"
-	if k.CreateAccount {
-		create = "1"
+	b := func(v bool) string {
+		if v {
+			return "1"
+		}
+		return "0"
 	}
-	env := "USERNAME=" + shellQuote(k.Username) + "\nROLE=" + shellQuote(k.Role) + "\nCREATE_ACCOUNT=" + create + "\nCREDENTIAL_ID=" + shellQuote(id) + "\n"
+	env := "USERNAME=" + shellQuote(k.Username) + "\nROLE=" + shellQuote(k.Role) + "\nCREATE_ACCOUNT=" + b(k.CreateAccount) +
+		"\nADMIN_REAUTH=" + b(k.AdminReauth) + "\nCREDENTIAL_ID=" + shellQuote(id) + "\n"
 	pub := filepath.Join(sink.Dir, name+".pub")
 	envPath := filepath.Join(sink.Dir, name+".env")
 	if _, err := storeProvisionedCredential(map[string]ProvisionedCredentialSink{"k": {Path: pub, Mode: "0644"}}, "k", []byte(strings.TrimSpace(k.PublicKey)+"\n")); err != nil {

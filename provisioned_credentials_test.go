@@ -82,7 +82,7 @@ func TestStoreAuthorizedKey(t *testing.T) {
 	if string(pub) != key+"\n" {
 		t.Fatalf("pub: %q", pub)
 	}
-	if string(env) != "USERNAME='o'\\''p'\nROLE='admin'\nCREATE_ACCOUNT=1\nCREDENTIAL_ID='ssh-key/../1'\n" {
+	if string(env) != "USERNAME='o'\\''p'\nROLE='admin'\nCREATE_ACCOUNT=1\nADMIN_REAUTH=0\nCREDENTIAL_ID='ssh-key/../1'\n" {
 		t.Fatalf("env: %q", env)
 	}
 	if _, err := storeAuthorizedKey(AuthorizedKeysSink{}, "x", data); err == nil {

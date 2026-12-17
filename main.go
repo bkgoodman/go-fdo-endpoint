@@ -92,6 +92,12 @@ func main() {
 	flag.StringVar(&report.Message, "report-message", "", "Report mode: one-line outcome summary")
 	flag.StringVar(&report.PayloadName, "report-payload-name", "", "Report mode: name of the earlier payload this report is about")
 	flag.StringVar(&report.PayloadVersion, "report-payload-version", "", "Report mode: version of the earlier payload this report is about")
+	flag.StringVar(&report.Status, "status", "", "Report mode: send a status report with this `phase` (downloading, verifying, installing, configuring, rebooting, first-boot, complete, or text); alone or with -report")
+	flag.StringVar(&report.StatusState, "status-state", "", "Status report: running (default), done or failed")
+	flag.StringVar(&report.StatusProgress, "status-progress", "", "Status report: progress `DONE/TOTAL[/UNIT]`, e.g. 3/10")
+	flag.Uint64Var(&report.StatusETA, "status-eta", 0, "Status report: estimated `seconds` to completion")
+	flag.StringVar(&report.StatusMessage, "status-message", "", "Status report: one-line detail")
+	flag.StringVar(&report.StatusRef, "status-ref", "", "Status report: what it is about, e.g. a payload name")
 	flag.IntVar(&report.MaxSize, "report-max-size", defaultReportMaxSize, "Report mode: maximum `bytes` sent per report file (larger files are truncated and flagged)")
 	flag.Parse()
 

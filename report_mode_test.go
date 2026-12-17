@@ -310,3 +310,23 @@ func TestReportModeAgainstOwner(t *testing.T) {
 		}
 	})
 }
+
+func TestStatusReportFlags(t *testing.T) {
+	r := reportOptions{Status: "installing", StatusProgress: "3/10/steps", StatusETA: 600, StatusMessage: "pkgs"}
+	s, err := r.statusReport()
+	if err != nil || s.Phase != "installing" || s.Done != 3 || s.Total != 10 || s.Unit != "steps" || s.ETA != 600 || !r.enabled() {
+		t.Fatalf("%+v %v", s, err)
+	}
+	for _, bad := range []reportOptions{{Status: "x", StatusProgress: "3"}, {Status: "x", StatusProgress: "a/b"}, {Status: "x", StatusProgress: "1/0"}, {Status: "x", StatusState: "exploded"}} {
+		if _, err := bad.statusReport(); err == nil {
+			t.Errorf("%+v must fail", bad)
+		}
+	}
+	if s, _ := (&reportOptions{}).statusReport(); s != nil {
+		t.Fatal("no --status: no report")
+	}
+	mods, p := (&reportOptions{Status: "complete", StatusState: "done", Outcome: -1}).modules()
+	if mods["fdo.payload"] == nil || len(p.StatusReports) != 1 || p.StatusReports[0].State != "done" {
+		t.Fatalf("modules: %+v", p.StatusReports)
+	}
+}

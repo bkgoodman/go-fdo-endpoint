@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/fido-device-onboard/go-fdo/fsim"
@@ -39,12 +40,49 @@ type reportOptions struct {
 	PayloadName    string
 	PayloadVersion string
 	MaxSize        int
+
+	// Status report (fdo.payload payload-status, no reply): sent when Status (the phase) is set.
+	Status         string
+	StatusState    string
+	StatusProgress string // DONE/TOTAL[/UNIT]
+	StatusETA      uint64
+	StatusMessage  string
+	StatusRef      string
+}
+
+// statusReport builds the payload-status report from the --status* flags (nil if none).
+func (r *reportOptions) statusReport() (*fsim.StatusReport, error) {
+	if r.Status == "" {
+		return nil, nil
+	}
+	s := &fsim.StatusReport{Phase: r.Status, State: r.StatusState, ETA: r.StatusETA, Message: r.StatusMessage, Ref: r.StatusRef}
+	switch s.State {
+	case "", fsim.StatusStateRunning, fsim.StatusStateDone, fsim.StatusStateFailed:
+	default:
+		return nil, fmt.Errorf("--status-state must be running, done or failed")
+	}
+	if r.StatusProgress != "" {
+		parts := strings.SplitN(r.StatusProgress, "/", 3)
+		if len(parts) < 2 {
+			return nil, fmt.Errorf("--status-progress must be DONE/TOTAL[/UNIT]")
+		}
+		var err1, err2 error
+		s.Done, err1 = strconv.ParseUint(parts[0], 10, 64)
+		s.Total, err2 = strconv.ParseUint(parts[1], 10, 64)
+		if err1 != nil || err2 != nil || s.Total == 0 {
+			return nil, fmt.Errorf("--status-progress must be DONE/TOTAL[/UNIT] with numbers, TOTAL > 0")
+		}
+		if len(parts) == 3 {
+			s.Unit = parts[2]
+		}
+	}
+	return s, nil
 }
 
 var report = reportOptions{Outcome: -1, MaxSize: defaultReportMaxSize}
 
 // enabled reports whether this run is a report-only session.
-func (r *reportOptions) enabled() bool { return len(r.Files) > 0 }
+func (r *reportOptions) enabled() bool { return len(r.Files) > 0 || r.Status != "" }
 
 // logs reads the report files into standalone logs, one per file. A file
 // that cannot be read is noted in the report rather than failing the run:
@@ -91,6 +129,12 @@ func (r *reportOptions) modules() (map[string]serviceinfo.DeviceModule, *fsim.Pa
 		StandaloneLogs: r.logs(),
 		MaxLogSize:     r.MaxSize,
 		Active:         true,
+	}
+	if s, err := r.statusReport(); err != nil {
+		fmt.Printf("[📋 REPORT] status not sent: %v\n", err)
+	} else if s != nil {
+		payload.StatusReports = []fsim.StatusReport{*s}
+		fmt.Printf("[📋 REPORT] status: phase=%q state=%q progress=%d/%d eta=%d\n", s.Phase, s.State, s.Done, s.Total, s.ETA)
 	}
 	fmt.Printf("[📋 REPORT] Report-only session: %d log(s), phase=%q, outcome=%d\n",
 		len(payload.StandaloneLogs), r.Phase, r.Outcome)

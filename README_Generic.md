@@ -476,3 +476,11 @@ successful TO1/TO2 it saves the URL that worked (only that one, never an untried
 Without the option it always runs TO1. Put FILE on tmpfs (e.g. `/run/fdo/rv-cache`) so it is forgotten at
 reboot. Effect: all phases of one installation (installer, reports, first boot) stay on one onboarding
 service.
+
+### Status reports (`--status`)
+
+`--status PHASE [--status-state running|done|failed] [--status-progress DONE/TOTAL[/UNIT]] [--status-eta SECONDS]
+[--status-message TEXT] [--status-ref NAME]` sends one fdo.payload `payload-status` report (no reply;
+fdo-sim chunking-strategy.md "Status Reports") in a report-only session, alone or together with `-report`
+logs. Standard phases: downloading, verifying, installing, configuring, rebooting, first-boot, complete.
+Combine with `-rv-cache` so repeated reports skip TO1.

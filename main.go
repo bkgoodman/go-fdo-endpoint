@@ -75,12 +75,14 @@ func main() {
 	// Parse command line for config file path and special operation modes
 	configPath = "fdoclient.cfg"
 	var directTO2Addr string
+	var rvCacheFlag string
 	var diOnly bool
 	var runDemo bool
 	var genSSHKeysDir string
 
 	flag.StringVar(&configPath, "config", "fdoclient.cfg", "Path to configuration file")
 	flag.StringVar(&directTO2Addr, "to2", "", "Skip RV and directly attempt TO2 at specified address")
+	flag.StringVar(&rvCacheFlag, "rv-cache", "", "Rendezvous cache `file`: use the onboarding service saved there (skip TO1); else run TO1 and save the one that worked (overrides operation.rv_cache)")
 	flag.BoolVar(&diOnly, "di", false, "Run only device initialization then stop")
 	flag.BoolVar(&runDemo, "demo", false, "Run generic handler demo")
 	flag.StringVar(&genSSHKeysDir, "gen-ssh-keys", "", "Generate ed25519/ecdsa/rsa SSH host key pairs into `dir` and exit (no ssh-keygen binary required)")
@@ -127,6 +129,9 @@ func main() {
 	defer closeCredStore()
 
 	ctx := context.Background()
+	if rvCacheFlag != "" {
+		config.Operation.RVCache = rvCacheFlag
+	}
 	if err := runClient(ctx, directTO2Addr, diOnly); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -146,6 +151,16 @@ func runClient(ctx context.Context, directTO2Addr string, diOnly bool) error {
 	if directTO2Addr != "" {
 		return performDirectTO2(ctx, directTO2Addr)
 	}
+	if config.Operation.RVCache != "" && !config.Operation.RVOnly {
+		return runWithRVCache(config.Operation.RVCache,
+			func(addr string) error { return performDirectTO2(ctx, addr) },
+			func() error { return runRVAndTO2(ctx) })
+	}
+	return runRVAndTO2(ctx)
+}
+
+// runRVAndTO2 is the normal path: credentials, TO1, then TO2 at the addresses TO1 returned.
+func runRVAndTO2(ctx context.Context) error {
 
 	// Read device credential using credential store
 	if err := ensureCredStore(); err != nil {
@@ -453,6 +468,7 @@ func transferOwnership(ctx context.Context, rvInfo [][]protocol.RvInstruction, c
 			slog.Error("TO2 attempt failed", "server", baseURL, "error", err)
 			continue
 		}
+		lastTO2URL = baseURL
 		if newDC != nil {
 			return newDC, nil
 		}

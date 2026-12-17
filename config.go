@@ -47,6 +47,8 @@ type Config struct {
 		PrintDevice              bool `yaml:"print_device"`
 		RVOnly                   bool `yaml:"rv_only"`
 		IgnoreCredentialRotation bool `yaml:"ignore_credential_rotation"`
+		// RVCache: file caching the onboarding service URL of the last successful TO2 (see rv_cache.go).
+		RVCache string `yaml:"rv_cache"`
 	} `yaml:"operation"`
 
 	// Service Info Modules configuration
@@ -105,9 +107,10 @@ func DefaultConfig() *Config {
 			TPMPath: "",
 		},
 		Operation: struct {
-			PrintDevice              bool `yaml:"print_device"`
-			RVOnly                   bool `yaml:"rv_only"`
-			IgnoreCredentialRotation bool `yaml:"ignore_credential_rotation"`
+			PrintDevice              bool   `yaml:"print_device"`
+			RVOnly                   bool   `yaml:"rv_only"`
+			IgnoreCredentialRotation bool   `yaml:"ignore_credential_rotation"`
+			RVCache                  string `yaml:"rv_cache"`
 		}{
 			PrintDevice:              false,
 			RVOnly:                   false,

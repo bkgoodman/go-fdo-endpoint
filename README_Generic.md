@@ -467,3 +467,12 @@ To add new handler types or enhance the system:
 
 SPDX-FileCopyrightText: (C) 2024 Intel Corporation
 SPDX-License-Identifier: Apache 2.0
+
+### Rendezvous cache (`-rv-cache FILE`, `operation.rv_cache`)
+
+Skip TO1 on repeated runs: if FILE holds an onboarding service URL, the endpoint goes straight to TO2
+there (as with `-to2`). If that fails, FILE is deleted and the endpoint runs TO1 as usual. After a
+successful TO1/TO2 it saves the URL that worked (only that one, never an untried rendezvous address).
+Without the option it always runs TO1. Put FILE on tmpfs (e.g. `/run/fdo/rv-cache`) so it is forgotten at
+reboot. Effect: all phases of one installation (installer, reports, first boot) stay on one onboarding
+service.
